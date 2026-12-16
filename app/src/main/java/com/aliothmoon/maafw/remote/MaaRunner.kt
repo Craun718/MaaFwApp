@@ -289,24 +289,22 @@ class MaaRunner(
                 val currentTasker = synchronized(lifecycleLock) { tasker }
                 val taskId = lib.MaaTaskerPostTask(currentTasker, task.entry, overrides)
                 if (taskId == INVALID_ID) {
-                    anyFailed = true
                     // 上面查过之后才叫停的，Tasker 正在停，新任务投不进去
-                    val stopped = isStopRequested()
-                    notify { onTaskFinished(task.taskName, false, "PostTask rejected", stopped) }
+                    cancelled = isStopRequested() || lib.MaaTaskerStopping(currentTasker).toInt() != 0
+                    if (!cancelled) anyFailed = true
+                    val message = if (cancelled) statusText(MaaStatus.CANCELLED) else "PostTask rejected"
+                    notify { onTaskFinished(task.taskName, false, message, cancelled) }
                     return@forEachIndexed
                 }
                 val status = lib.MaaTaskerWait(currentTasker, taskId)
                 val success = status == MaaStatus.SUCCEEDED
-                if (!success) anyFailed = true
-                // PostStop 一发，在跑的任务就带着失败从 Wait 返回：外壳叫停的不算任务自己失败。
-                // 只认外壳的 stop，pipeline 经 agent 自己 PostStop 的照旧算失败
-                val stopped = !success && isStopRequested()
-                notify { onTaskFinished(task.taskName, success, statusText(status), stopped) }
-
-                // Stop 之后 Tasker 会把剩余任务直接判失败，这里提前收尾避免刷一串假失败
-                if (lib.MaaTaskerStopping(currentTasker).toInt() != 0) {
-                    cancelled = true
-                }
+                val userStopped = isStopRequested()
+                // 6.0 reports cancellation even if an Agent's stop request has already finished.
+                val taskCancelled = status == MaaStatus.CANCELLED || (!success && userStopped)
+                if (!success && !taskCancelled) anyFailed = true
+                val resultStatus = if (taskCancelled) MaaStatus.CANCELLED else status
+                notify { onTaskFinished(task.taskName, success, statusText(resultStatus), taskCancelled) }
+                cancelled = taskCancelled || userStopped || lib.MaaTaskerStopping(currentTasker).toInt() != 0
             }
 
             outcome = when {
@@ -730,6 +728,7 @@ class MaaRunner(
     private fun statusText(status: Int): String = when (status) {
         MaaStatus.SUCCEEDED -> "succeeded"
         MaaStatus.FAILED -> "failed"
+        MaaStatus.CANCELLED -> "cancelled"
         MaaStatus.RUNNING -> "running"
         MaaStatus.PENDING -> "pending"
         else -> "invalid($status)"

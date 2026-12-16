@@ -40,7 +40,23 @@ class RunLogComposerTest {
         assertEquals(RunLogKind.Error, callback("Tasker.Task.Failed")?.kind)
     }
 
-    /** 任务起止三句带上标记，屏上与历史详情靠它分组；名字与正文用同一个展示名 */
+    @Test
+    fun `cancelled tasks use the cancellation label and group status`() {
+        val events = listOf(
+            "Tasker.Task.Succeeded" to """{"entry":"Start","status":6000}""",
+            "Tasker.Task.Failed" to """{"entry":"Start","status":6000}""",
+            "Tasker.Task.Cancelled" to """{"entry":"Start"}""",
+        )
+        for ((message, details) in events) {
+            val start = checkNotNull(callback("Tasker.Task.Starting"))
+            val end = checkNotNull(callback(message, details))
+            assertEquals(RunLogKind.Info, end.kind)
+            assertEquals(RunLogTaskMark(RunLogTaskEdge.Cancelled, "启动应用"), end.task)
+            assertEquals(RunLogTaskStatus.Cancelled, groupRunLog(listOf(start, end)).single().status(false, true))
+        }
+    }
+
+    /** 任务起止行带上标记，屏上与历史详情靠它分组；名字与正文用同一个展示名 */
     @Test
     fun `task start and end lines carry a task mark`() {
         assertEquals(

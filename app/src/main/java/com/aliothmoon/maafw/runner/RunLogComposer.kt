@@ -5,6 +5,7 @@ import com.aliothmoon.maafw.i18n.UiText
 import com.aliothmoon.maafw.i18n.uiTextFromFramework
 import com.aliothmoon.maafw.i18n.uiTextFromProject
 import com.aliothmoon.maafw.i18n.uiTextOf
+import com.aliothmoon.maafw.maa.MaaStatus
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -160,6 +161,19 @@ class RunLogComposer {
         // 它的开始 / 完成会套上当前任务名，在末尾多出一对「开始 / 完成」
         if (event.message in TASK_MESSAGES && details.string("entry") == STOP_MARK_ENTRY) return null
 
+        // MaaFramework 6.0 can send cancellation under either legacy terminal event name.
+        if (event.message == TASK_CANCELLED ||
+            ((event.message == TASK_SUCCEEDED || event.message == TASK_FAILED) &&
+                details.string("status")?.toIntOrNull() == MaaStatus.CANCELLED)
+        ) {
+            val label = context.taskLabel(details)
+            return Composed(
+                RunLogKind.Info,
+                withElapsed(uiTextOf(R.string.run_log_task_cancelled, label), atMillis),
+                task = RunLogTaskMark(RunLogTaskEdge.Cancelled, label),
+            )
+        }
+
         return when (event.message) {
             CONTROLLER_STARTING, CONTROLLER_SUCCEEDED, CONTROLLER_FAILED -> {
                 // 只讲连接；点击与截图是每帧都来的动作，讲出来就是刷屏
@@ -272,10 +286,11 @@ class RunLogComposer {
         const val TASK_STARTING = "Tasker.Task.Starting"
         const val TASK_SUCCEEDED = "Tasker.Task.Succeeded"
         const val TASK_FAILED = "Tasker.Task.Failed"
+        const val TASK_CANCELLED = "Tasker.Task.Cancelled"
 
         /** MaaFramework `Tasker.cpp` 里 post_stop 的 kStopEntry */
         const val STOP_MARK_ENTRY = "MaaTaskerPostStop"
-        val TASK_MESSAGES = setOf(TASK_STARTING, TASK_SUCCEEDED, TASK_FAILED)
+        val TASK_MESSAGES = setOf(TASK_STARTING, TASK_SUCCEEDED, TASK_FAILED, TASK_CANCELLED)
 
         const val AGENT_FLOOD_WINDOW_MS = 2_000L
         const val AGENT_FLOOD_THRESHOLD = 15

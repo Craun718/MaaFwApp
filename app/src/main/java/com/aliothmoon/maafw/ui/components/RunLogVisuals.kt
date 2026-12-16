@@ -290,7 +290,7 @@ private fun RunLogTaskStatusIcon(status: RunLogTaskStatus) {
             modifier = modifier,
         )
 
-        RunLogTaskStatus.Interrupted -> Icon(
+        RunLogTaskStatus.Cancelled, RunLogTaskStatus.Interrupted -> Icon(
             imageVector = MaaIcons.Skipped,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -303,5 +303,6 @@ private fun RunLogTaskStatus.labelRes(): Int = when (this) {
     RunLogTaskStatus.Running -> R.string.run_log_group_running
     RunLogTaskStatus.Succeeded -> R.string.run_log_group_succeeded
     RunLogTaskStatus.Failed -> R.string.run_log_group_failed
+    RunLogTaskStatus.Cancelled -> R.string.log_outcome_cancelled
     RunLogTaskStatus.Interrupted -> R.string.run_log_group_interrupted
 }

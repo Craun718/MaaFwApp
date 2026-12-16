@@ -3,7 +3,7 @@ package com.aliothmoon.maafw.runner
 import kotlinx.serialization.Serializable
 
 /**
- * 任务起止行上的标记，由 [RunLogComposer] 打在「任务开始 / 完成 / 失败」那三句上
+ * 任务起止行上的标记，由 [RunLogComposer] 设置
  *
  * 只记展示名不记 task_id：串行投递，同时只有一个任务在跑，起止之间的行都归它。
  * 按名字进会话文件，历史详情页靠它分组
@@ -16,6 +16,7 @@ enum class RunLogTaskEdge {
     Start,
     Succeeded,
     Failed,
+    Cancelled,
 }
 
 /** 分组只看这三样；屏上的 [RunLogEntry] 与会话文件的 [RunSessionRecord.Line] 共用一套切法 */
@@ -29,6 +30,7 @@ enum class RunLogTaskStatus {
     Running,
     Succeeded,
     Failed,
+    Cancelled,
 
     /** 没等到结束行这一轮就停了：被叫停、进程被杀，或结束行没进窗口 */
     Interrupted,
@@ -56,6 +58,7 @@ class RunLogGroup<out T : RunLogLine>(
     fun status(running: Boolean, isLast: Boolean): RunLogTaskStatus = when (end?.task?.edge) {
         RunLogTaskEdge.Succeeded -> RunLogTaskStatus.Succeeded
         RunLogTaskEdge.Failed -> RunLogTaskStatus.Failed
+        RunLogTaskEdge.Cancelled -> RunLogTaskStatus.Cancelled
         else -> if (running && isLast) RunLogTaskStatus.Running else RunLogTaskStatus.Interrupted
     }
 

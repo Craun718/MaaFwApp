@@ -122,8 +122,9 @@ object MaaStatus {
     const val RUNNING = 2000
     const val SUCCEEDED = 3000
     const val FAILED = 4000
+    const val CANCELLED = 6000
 
-    fun isDone(status: Int): Boolean = status == SUCCEEDED || status == FAILED
+    fun isDone(status: Int): Boolean = status == SUCCEEDED || status == FAILED || status == CANCELLED
 }
 
 /** 本项目用到的 `MaaGlobalOptionEnum` */
